@@ -5,6 +5,8 @@ Bóveda de conocimiento y memoria técnica persistente del sistema **CEAM AUDITO
 ---
 
 ## Historial de Cambios y Sesiones
+- [[notes/cambios/2026-12-04-implementacion-privacidad-noindex-antibots-nivel-1-2|2026-12-04 — Implementación Anti-Indexación y Bloqueo de Bots (Nivel 1 y Nivel 2)]]
+- [[notes/cambios/2026-12-04-investigacion-privacidad-noindex-bots|2026-12-04 — Investigación de Visibilidad Web, Indexación en Google/IA y Bots en auditor.sekaitech.com.pe]]
 - [[notes/cambios/2026-11-20-remocion-flag-reload-uvicorn-produccion|2026-11-20 — Remoción de Flag --reload en Uvicorn (Ahorro ~45% CPU en Contenedor ceam_api)]]
 - [[notes/cambios/2026-11-19-fix-optimizacion-scraper-ordenes-batch-upsert-telemetria|2026-11-19 — Optimización Radical y Fix del Scraper de Órdenes (/scraper): Batch Upsert PostgreSQL, Reutilización de Browser y Telemetría en Tiempo Real]]
 - [[notes/cambios/2026-11-19-diagnostico-scraper-ordenes-perucompras|2026-11-19 — Diagnóstico Forense y Auditoría Profunda del Scraper de Órdenes Públicas (/scraper)]]

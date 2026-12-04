@@ -1,6 +1,7 @@
+import re
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -121,12 +122,38 @@ except Exception:
     pass  # SQLite in tests / table not created yet
 
 app = FastAPI(
-    title=settings.PROJECT_NAME,
+    title="Servicio Interno",
     version="2.0.1",
-    description="Auditor de órdenes de compra — Perú Compras",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    description="",
+    docs_url="/docs" if settings.ENABLE_DOCS else None,
+    redoc_url="/redoc" if settings.ENABLE_DOCS else None,
+    openapi_url="/openapi.json" if settings.ENABLE_DOCS else None,
 )
+
+_CRAWLER_UA_RE = re.compile(
+    r"googlebot|bingbot|slurp|duckduckbot|baiduspider|yandex|sogou|exabot|"
+    r"facebot|facebookexternalhit|ia_archiver|gptbot|oai-searchbot|chatgpt-user|"
+    r"claudebot|claude-web|anthropic-ai|perplexitybot|perplexity-user|"
+    r"google-extended|ccbot|bytespider|applebot|meta-externalagent|amazonbot|"
+    r"cohere-ai|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot|dataforseobot|"
+    r"diffbot|youbot|screaming\s*frog|httrack|scrapy",
+    re.IGNORECASE,
+)
+_ROBOTS_HEADER = "noindex, nofollow, noarchive, nosnippet, noimageindex"
+
+
+@app.middleware("http")
+async def privacy_and_bot_guard(request: Request, call_next):
+    ua = request.headers.get("user-agent", "")
+    if request.url.path != "/robots.txt" and _CRAWLER_UA_RE.search(ua):
+        return Response(
+            status_code=404,
+            headers={"X-Robots-Tag": _ROBOTS_HEADER},
+        )
+    response = await call_next(request)
+    response.headers["X-Robots-Tag"] = _ROBOTS_HEADER
+    return response
+
 
 # CORS — allow frontend dev server and production domains
 app.add_middleware(
@@ -153,9 +180,18 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal server error", "type": type(exc).__name__},
+        headers={"X-Robots-Tag": _ROBOTS_HEADER},
+    )
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots_txt():
+    return PlainTextResponse(
+        "User-agent: *\nDisallow: /\n",
+        headers={"X-Robots-Tag": _ROBOTS_HEADER},
     )
 
 
 @app.get("/", tags=["health"])
 def health_check():
-    return {"status": "ok", "project": settings.PROJECT_NAME}
+    return {"status": "ok"}
