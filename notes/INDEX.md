@@ -5,6 +5,7 @@ Bóveda de conocimiento y memoria técnica persistente del sistema **CEAM AUDITO
 ---
 
 ## Historial de Cambios y Sesiones
+- [[notes/cambios/2026-12-04-auditoria-global-rutas-fix-fechas-orders-export-fichas|2026-12-04 — Auditoría Global de Rutas: Fix 500 ProgrammingError en Fechas de Órdenes (/orders) y Timeout en Exportación Excel de Fichas (/fichas/export)]]
 - [[notes/cambios/2026-12-04-fix-filtros-dinamicos-export-excel-filtro-piezas|2026-12-04 — Corrección Integral de Filtro por Piezas (dynamic_filters.py, proveedores.py, FiltroPiezas.jsx, specsParser.js)]]
 - [[notes/cambios/2026-12-04-fix-iframe-odoo-csp-frame-ancestors|2026-12-04 — Fix Embebido Iframe en Odoo (X-Frame-Options → CSP frame-ancestors)]]
 - [[notes/cambios/2026-12-04-implementacion-privacidad-noindex-antibots-nivel-1-2|2026-12-04 — Implementación Anti-Indexación y Bloqueo de Bots (Nivel 1 y Nivel 2)]]

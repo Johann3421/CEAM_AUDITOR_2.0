@@ -546,11 +546,20 @@ def export_fichas_excel(
     MONEY_FMT  = '#,##0.00'
     PCT_FMT    = '0.00"%"'
 
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Fichas Producto"
+    # ── Data rows helpers ─────────────────────────────────────────────────
+    import decimal as _decimal
+    def _safe_val(v):
+        """Normalize PostgreSQL types to values openpyxl can handle."""
+        if v is None:
+            return None
+        if isinstance(v, _decimal.Decimal):
+            return float(v)
+        # strip timezone from datetime so openpyxl doesn't choke
+        if hasattr(v, 'tzinfo') and hasattr(v, 'replace') and v.tzinfo is not None:
+            return v.replace(tzinfo=None)
+        return v
 
-    # ── Title row ─────────────────────────────────────────────────────────
+    # ── Title text ────────────────────────────────────────────────────────
     active_filters_info = []
     if marca:        active_filters_info.append(f"Marca: {marca}")
     if categoria:    active_filters_info.append(f"Categoría: {categoria}")
@@ -565,58 +574,74 @@ def export_fichas_excel(
     title_txt += f"  |  {len(rows):,} registros  |  Exportado: {datetime.now().strftime('%d/%m/%Y %H:%M')}"
 
     ncols = len(cols)
-    ws.merge_cells(f"A1:{get_column_letter(ncols)}1")
-    tc = ws["A1"]
-    tc.value = title_txt
-    tc.fill = TITLE_FILL
-    tc.font = TITLE_FONT
-    tc.alignment = CENTER
-    ws.row_dimensions[1].height = 24
+    if len(rows) > 2000:
+        from openpyxl.cell import WriteOnlyCell
+        wb = Workbook(write_only=True)
+        ws = wb.create_sheet(title="Fichas Producto")
+        for ci, label in enumerate(display_cols, start=1):
+            ws.column_dimensions[get_column_letter(ci)].width = COL_WIDTHS.get(label, 18)
 
-    # ── Header row ────────────────────────────────────────────────────────
-    for ci, label in enumerate(display_cols, start=1):
-        cell = ws.cell(row=2, column=ci, value=label)
-        cell.fill = HDR_FILL
-        cell.font = HDR_FONT
-        cell.alignment = CENTER
-        cell.border = BORDER
-        ws.column_dimensions[get_column_letter(ci)].width = COL_WIDTHS.get(label, 18)
-    ws.row_dimensions[2].height = 22
+        tcell = WriteOnlyCell(ws, value=title_txt)
+        tcell.fill = TITLE_FILL
+        tcell.font = TITLE_FONT
+        ws.append([tcell])
 
-    # ── Data rows ─────────────────────────────────────────────────────────
-    import decimal as _decimal
-    def _safe_val(v):
-        """Normalize PostgreSQL types to values openpyxl can handle."""
-        if v is None:
-            return None
-        if isinstance(v, _decimal.Decimal):
-            return float(v)
-        # strip timezone from datetime so openpyxl doesn't choke
-        if hasattr(v, 'tzinfo') and hasattr(v, 'replace') and v.tzinfo is not None:
-            return v.replace(tzinfo=None)
-        return v
+        hdr_cells = []
+        for label in display_cols:
+            hc = WriteOnlyCell(ws, value=label)
+            hc.fill = HDR_FILL
+            hc.font = HDR_FONT
+            hc.alignment = CENTER
+            hdr_cells.append(hc)
+        ws.append(hdr_cells)
 
-    for ri, row in enumerate(rows, start=3):
-        is_alt = ri % 2 == 0
-        for ci, (val, label) in enumerate(zip(row, display_cols), start=1):
-            cell = ws.cell(row=ri, column=ci, value=_safe_val(val))
-            if is_alt:
-                cell.fill = ALT_FILL
+        for row in rows:
+            ws.append([_safe_val(v) for v in row])
+    else:
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Fichas Producto"
+
+        ws.merge_cells(f"A1:{get_column_letter(ncols)}1")
+        tc = ws["A1"]
+        tc.value = title_txt
+        tc.fill = TITLE_FILL
+        tc.font = TITLE_FONT
+        tc.alignment = CENTER
+        ws.row_dimensions[1].height = 24
+
+        # ── Header row ────────────────────────────────────────────────────────
+        for ci, label in enumerate(display_cols, start=1):
+            cell = ws.cell(row=2, column=ci, value=label)
+            cell.fill = HDR_FILL
+            cell.font = HDR_FONT
+            cell.alignment = CENTER
             cell.border = BORDER
-            cell.font = BASE_FONT
-            if label in MONEY_COLS:
-                cell.number_format = MONEY_FMT
-                cell.alignment = Alignment(horizontal="right", vertical="top")
-            elif label in PCT_COLS:
-                cell.number_format = '0.00'
-                cell.alignment = Alignment(horizontal="right", vertical="top")
-            elif label in ("Descripción", "Acuerdo Marco"):
-                cell.alignment = WRAP
-            else:
-                cell.alignment = TOP
+            ws.column_dimensions[get_column_letter(ci)].width = COL_WIDTHS.get(label, 18)
+        ws.row_dimensions[2].height = 22
 
-    ws.freeze_panes = "A3"
-    ws.auto_filter.ref = f"A2:{get_column_letter(ncols)}2"
+        # ── Data rows ─────────────────────────────────────────────────────────
+        for ri, row in enumerate(rows, start=3):
+            is_alt = ri % 2 == 0
+            for ci, (val, label) in enumerate(zip(row, display_cols), start=1):
+                cell = ws.cell(row=ri, column=ci, value=_safe_val(val))
+                if is_alt:
+                    cell.fill = ALT_FILL
+                cell.border = BORDER
+                cell.font = BASE_FONT
+                if label in MONEY_COLS:
+                    cell.number_format = MONEY_FMT
+                    cell.alignment = Alignment(horizontal="right", vertical="top")
+                elif label in PCT_COLS:
+                    cell.number_format = '0.00'
+                    cell.alignment = Alignment(horizontal="right", vertical="top")
+                elif label in ("Descripción", "Acuerdo Marco"):
+                    cell.alignment = WRAP
+                else:
+                    cell.alignment = TOP
+
+        ws.freeze_panes = "A3"
+        ws.auto_filter.ref = f"A2:{get_column_letter(ncols)}2"
 
     try:
         buf = io.BytesIO()
@@ -1133,8 +1158,9 @@ def get_fichas_filter_values(col_name: str, db: Session = Depends(get_db)):
         return {"values": []}
 
     try:
+        limit_sql = " LIMIT 500" if col_name in ("nro_parte", "codigo") else ""
         rows = db.execute(
-            text(f'SELECT DISTINCT "{matched}" FROM {_TABLE} WHERE "{matched}" IS NOT NULL AND "{matched}" != \'\' ORDER BY "{matched}"')
+            text(f'SELECT DISTINCT "{matched}" FROM {_TABLE} WHERE "{matched}" IS NOT NULL AND "{matched}" != \'\' ORDER BY "{matched}"{limit_sql}')
         ).fetchall()
         return {"values": [r[0] for r in rows if r[0]]}
     except Exception:

@@ -1,7 +1,8 @@
 """CRUD operations for PurchaseOrder."""
+from datetime import date, datetime
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import func, text
+from sqlalchemy import func, text, or_
 
 from app.models.purchase_order import PurchaseOrder
 from app.schemas.purchase_order import PurchaseOrderCreate
@@ -21,6 +22,65 @@ def get_order_by_electronica(db: Session, orden: str) -> Optional[PurchaseOrder]
     ).first()
 
 
+def _parse_date(val: Optional[str]) -> Optional[date]:
+    if not val:
+        return None
+    if isinstance(val, date):
+        return val
+    try:
+        return datetime.strptime(str(val).strip()[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _apply_order_filters(
+    q,
+    catalogo: Optional[str] = None,
+    categoria: Optional[str] = None,
+    estado_orden: Optional[str] = None,
+    search: Optional[str] = None,
+    entidad: Optional[str] = None,
+    proveedor: Optional[str] = None,
+    marca: Optional[str] = None,
+    fecha_inicio: Optional[str] = None,
+    fecha_fin: Optional[str] = None,
+):
+    if catalogo:
+        q = q.filter(PurchaseOrder.catalogo.ilike(f"%{catalogo}%"))
+    if categoria:
+        q = q.filter(PurchaseOrder.categoria.ilike(f"%{categoria}%"))
+    if estado_orden:
+        q = q.filter(PurchaseOrder.estado_orden == estado_orden)
+    if entidad:
+        q = q.filter(PurchaseOrder.nombre_entidad == entidad)
+    if proveedor:
+        q = q.filter(PurchaseOrder.nombre_proveedor == proveedor)
+    if marca:
+        q = q.filter(PurchaseOrder.marca == marca)
+
+    dt_inicio = _parse_date(fecha_inicio)
+    dt_fin = _parse_date(fecha_fin)
+    if dt_inicio or dt_fin:
+        order_date = func.coalesce(PurchaseOrder.fecha_publicacion, PurchaseOrder.fecha_aceptacion)
+        if dt_inicio:
+            q = q.filter(order_date >= dt_inicio)
+        if dt_fin:
+            q = q.filter(order_date <= dt_fin)
+
+    if search:
+        q = q.filter(
+            or_(
+                PurchaseOrder.nombre_entidad.ilike(f"%{search}%"),
+                PurchaseOrder.nombre_proveedor.ilike(f"%{search}%"),
+                PurchaseOrder.nro_orden_fisica.ilike(f"%{search}%"),
+                PurchaseOrder.orden_electronica.ilike(f"%{search}%"),
+                PurchaseOrder.nro_parte.ilike(f"%{search}%"),
+                PurchaseOrder.detalle_producto.ilike(f"%{search}%"),
+            )
+        )
+    return q
+
+
 def get_orders(
     db: Session,
     skip: int = 0,
@@ -37,37 +97,18 @@ def get_orders(
     sort_by: Optional[str] = None,
     sort_dir: Optional[str] = "desc",
 ) -> List[PurchaseOrder]:
-    from sqlalchemy import or_
-    q = db.query(PurchaseOrder)
-    if catalogo:
-        q = q.filter(PurchaseOrder.catalogo.ilike(f"%{catalogo}%"))
-    if categoria:
-        q = q.filter(PurchaseOrder.categoria.ilike(f"%{categoria}%"))
-    if estado_orden:
-        q = q.filter(PurchaseOrder.estado_orden == estado_orden)
-    if entidad:
-        q = q.filter(PurchaseOrder.nombre_entidad == entidad)
-    if proveedor:
-        q = q.filter(PurchaseOrder.nombre_proveedor == proveedor)
-    if marca:
-        q = q.filter(PurchaseOrder.marca == marca)
-    if fecha_inicio:
-        order_date = func.coalesce(PurchaseOrder.fecha_publicacion, PurchaseOrder.fecha_aceptacion)
-        q = q.filter(order_date >= fecha_inicio)
-    if fecha_fin:
-        order_date = func.coalesce(PurchaseOrder.fecha_publicacion, PurchaseOrder.fecha_aceptacion)
-        q = q.filter(order_date <= fecha_fin)
-    if search:
-        q = q.filter(
-            or_(
-                PurchaseOrder.nombre_entidad.ilike(f"%{search}%"),
-                PurchaseOrder.nombre_proveedor.ilike(f"%{search}%"),
-                PurchaseOrder.nro_orden_fisica.ilike(f"%{search}%"),
-                PurchaseOrder.orden_electronica.ilike(f"%{search}%"),
-                PurchaseOrder.nro_parte.ilike(f"%{search}%"),
-                PurchaseOrder.detalle_producto.ilike(f"%{search}%")
-            )
-        )
+    q = _apply_order_filters(
+        db.query(PurchaseOrder),
+        catalogo=catalogo,
+        categoria=categoria,
+        estado_orden=estado_orden,
+        search=search,
+        entidad=entidad,
+        proveedor=proveedor,
+        marca=marca,
+        fecha_inicio=fecha_inicio,
+        fecha_fin=fecha_fin,
+    )
 
     SORTABLE_COLS = {
         "monto_total": PurchaseOrder.monto_total,
@@ -104,40 +145,23 @@ def count_orders_filtered(
     search: Optional[str] = None,
     entidad: Optional[str] = None,
     proveedor: Optional[str] = None,
+    marca: Optional[str] = None,
     fecha_inicio: Optional[str] = None,
     fecha_fin: Optional[str] = None,
 ) -> int:
     """Return the total number of orders matching optional filters."""
-    from sqlalchemy import or_
-
-    q = db.query(func.count(PurchaseOrder.id))
-    if catalogo:
-        q = q.filter(PurchaseOrder.catalogo.ilike(f"%{catalogo}%"))
-    if categoria:
-        q = q.filter(PurchaseOrder.categoria.ilike(f"%{categoria}%"))
-    if estado_orden:
-        q = q.filter(PurchaseOrder.estado_orden == estado_orden)
-    if entidad:
-        q = q.filter(PurchaseOrder.nombre_entidad == entidad)
-    if proveedor:
-        q = q.filter(PurchaseOrder.nombre_proveedor == proveedor)
-    if fecha_inicio:
-        order_date = func.coalesce(PurchaseOrder.fecha_publicacion, PurchaseOrder.fecha_aceptacion)
-        q = q.filter(order_date >= fecha_inicio)
-    if fecha_fin:
-        order_date = func.coalesce(PurchaseOrder.fecha_publicacion, PurchaseOrder.fecha_aceptacion)
-        q = q.filter(order_date <= fecha_fin)
-    if search:
-        q = q.filter(
-            or_(
-                PurchaseOrder.nombre_entidad.ilike(f"%{search}%"),
-                PurchaseOrder.nombre_proveedor.ilike(f"%{search}%"),
-                PurchaseOrder.nro_orden_fisica.ilike(f"%{search}%"),
-                PurchaseOrder.orden_electronica.ilike(f"%{search}%"),
-                PurchaseOrder.nro_parte.ilike(f"%{search}%"),
-                PurchaseOrder.detalle_producto.ilike(f"%{search}%"),
-            )
-        )
+    q = _apply_order_filters(
+        db.query(func.count(PurchaseOrder.id)),
+        catalogo=catalogo,
+        categoria=categoria,
+        estado_orden=estado_orden,
+        search=search,
+        entidad=entidad,
+        proveedor=proveedor,
+        marca=marca,
+        fecha_inicio=fecha_inicio,
+        fecha_fin=fecha_fin,
+    )
     return int(q.scalar() or 0)
 
 
