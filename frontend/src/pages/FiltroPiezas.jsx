@@ -669,7 +669,7 @@ const FiltroPiezas = () => {
                 >
                   <strong style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#16a34a' }}>
                     <Layers size={13} />
-                    Extraer y Actualizar toda la categoría: {activeCategoryConfig.name || selectedCategory}
+                    Extraer y Actualizar toda la categoría: {activeCategoryConfig.label || selectedCategory}
                   </strong>
                   <span style={{ fontSize: 11, color: 'var(--c-text-secondary)', marginLeft: 19 }}>
                     Descarga fichas técnicas oficiales y actualiza las especificaciones de los productos en catálogo
@@ -1012,7 +1012,7 @@ const FiltroPiezas = () => {
               onChange={(e) => { setFilter('marca', e.target.value); setPage(1); }}
             >
               <option value="Todos">Todos</option>
-              {filterOptions.marcas.map(m => <option key={m} value={m}>{m}</option>)}
+              {(filterOptions.marcas || []).map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           </div>
 
@@ -1065,7 +1065,7 @@ const FiltroPiezas = () => {
                 onChange={(e) => { setFilter('ram', e.target.value); setPage(1); }}
               >
                 <option value="Todos">Todos</option>
-                {filterOptions.rams.map(r => <option key={r} value={r}>{r}</option>)}
+                {(filterOptions.rams || []).map(r => <option key={r} value={r}>{r}</option>)}
               </select>
             </div>
           )}
@@ -1084,7 +1084,7 @@ const FiltroPiezas = () => {
                 onChange={(e) => { setFilter('storage', e.target.value); setPage(1); }}
               >
                 <option value="Todos">Todos</option>
-                {filterOptions.storages.map(s => <option key={s} value={s}>{s}</option>)}
+                {(filterOptions.storages || []).map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
           )}
@@ -1103,7 +1103,7 @@ const FiltroPiezas = () => {
                 onChange={(e) => { setFilter('display', e.target.value); setPage(1); }}
               >
                 <option value="Todos">Todos</option>
-                {filterOptions.displays.map(d => <option key={d} value={d}>{d}</option>)}
+                {(filterOptions.displays || []).map(d => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
           )}
@@ -1121,7 +1121,7 @@ const FiltroPiezas = () => {
                 onChange={(e) => { setFilter('panel', e.target.value); setPage(1); }}
               >
                 <option value="Todos">Todos</option>
-                {filterOptions.panels.map(p => <option key={p} value={p}>{p}</option>)}
+                {(filterOptions.panels || []).map(p => <option key={p} value={p}>{p}</option>)}
               </select>
             </div>
           )}
@@ -1139,7 +1139,7 @@ const FiltroPiezas = () => {
                 onChange={(e) => { setFilter('resolution', e.target.value); setPage(1); }}
               >
                 <option value="Todos">Todos</option>
-                {filterOptions.resolutions.map(res => <option key={res} value={res}>{res}</option>)}
+                {(filterOptions.resolutions || []).map(res => <option key={res} value={res}>{res}</option>)}
               </select>
             </div>
           )}
@@ -1277,7 +1277,7 @@ const FiltroPiezas = () => {
                     onChange={(e) => { setFilter('display', e.target.value); setPage(1); }}
                   >
                     <option value="Todos">Todos</option>
-                    {filterOptions.displays.map(d => <option key={d} value={d}>{d}</option>)}
+                    {(filterOptions.displays || []).map(d => <option key={d} value={d}>{d}</option>)}
                   </select>
                 </div>
               )}
@@ -1295,7 +1295,7 @@ const FiltroPiezas = () => {
                     onChange={(e) => { setFilter('panel', e.target.value); setPage(1); }}
                   >
                     <option value="Todos">Todos</option>
-                    {filterOptions.panels.map(p => <option key={p} value={p}>{p}</option>)}
+                    {(filterOptions.panels || []).map(p => <option key={p} value={p}>{p}</option>)}
                   </select>
                 </div>
               )}
@@ -1313,7 +1313,7 @@ const FiltroPiezas = () => {
                     onChange={(e) => { setFilter('resolution', e.target.value); setPage(1); }}
                   >
                     <option value="Todos">Todos</option>
-                    {filterOptions.resolutions.map(res => <option key={res} value={res}>{res}</option>)}
+                    {(filterOptions.resolutions || []).map(res => <option key={res} value={res}>{res}</option>)}
                   </select>
                 </div>
               )}
@@ -1331,7 +1331,7 @@ const FiltroPiezas = () => {
                     onChange={(e) => { setFilter('os', e.target.value); setPage(1); }}
                   >
                     <option value="Todos">Todos</option>
-                    {filterOptions.oss.map(os => <option key={os} value={os}>{os}</option>)}
+                    {(filterOptions.oss || []).map(os => <option key={os} value={os}>{os}</option>)}
                   </select>
                 </div>
               )}

@@ -403,17 +403,27 @@ def get_proveedor_fichas(
             where_clauses.append("UPPER(f.descripcion_producto) LIKE '%OLED%'")
 
     if resolucion and resolucion != 'Todos':
-        res_u = resolucion.upper()
+        res_u = resolucion.upper().strip()
         if '4K' in res_u or '3840' in res_u:
-            where_clauses.append("(UPPER(f.descripcion_producto) LIKE '%3840X2160%' OR UPPER(f.descripcion_producto) LIKE '%4K%')")
+            where_clauses.append("(UPPER(f.descripcion_producto) LIKE '%3840X2160%' OR UPPER(f.descripcion_producto) LIKE '%4K%' OR UPPER(f.raw_json->'specs_pdf'->>'resolucion') LIKE '%3840%')")
         elif '2K' in res_u or '2560' in res_u:
-            where_clauses.append("(UPPER(f.descripcion_producto) LIKE '%2560X1440%' OR UPPER(f.descripcion_producto) LIKE '%2K%')")
+            where_clauses.append("(UPPER(f.descripcion_producto) LIKE '%2560X1440%' OR UPPER(f.descripcion_producto) LIKE '%2K%' OR UPPER(f.raw_json->'specs_pdf'->>'resolucion') LIKE '%2560%')")
         elif 'FHD' in res_u or '1920' in res_u:
-            where_clauses.append("(UPPER(f.descripcion_producto) LIKE '%1920X1080%' OR UPPER(f.descripcion_producto) LIKE '%FHD%' OR UPPER(f.descripcion_producto) LIKE '%FULL HD%')")
+            m_wh = re.search(r'(\d{3,4}\s*[X]\s*\d{3,4})', res_u)
+            if m_wh:
+                res_exact = m_wh.group(1).replace(' ', '')
+                where_clauses.append("(UPPER(REPLACE(f.descripcion_producto, ' ', '')) LIKE :res_exact OR UPPER(REPLACE(f.raw_json->'specs_pdf'->>'resolucion', ' ', '')) LIKE :res_exact)")
+                params["res_exact"] = f"%{res_exact}%"
+            else:
+                where_clauses.append("(UPPER(f.descripcion_producto) LIKE '%1920X1080%' OR UPPER(f.descripcion_producto) LIKE '%FHD%' OR UPPER(f.descripcion_producto) LIKE '%FULL HD%' OR UPPER(f.raw_json->'specs_pdf'->>'resolucion') LIKE '%1920%')")
         elif '1600' in res_u or 'HD+' in res_u:
             where_clauses.append("(UPPER(f.descripcion_producto) LIKE '%1600X900%' OR UPPER(f.descripcion_producto) LIKE '%HD+%')")
-        elif 'HD' in res_u:
+        elif res_u == 'HD':
             where_clauses.append("(UPPER(f.descripcion_producto) LIKE '%1366X768%' OR UPPER(f.descripcion_producto) LIKE '%HD%')")
+        else:
+            res_clean = res_u.replace(' ', '')
+            where_clauses.append("(UPPER(REPLACE(f.descripcion_producto, ' ', '')) LIKE :res_filter OR UPPER(REPLACE(f.raw_json->'specs_pdf'->>'resolucion', ' ', '')) LIKE :res_filter)")
+            params["res_filter"] = f"%{res_clean}%"
 
     # ── Puertos y Conectividad (VGA, HDMI, WLAN, LAN, BT) ───────────────
     if vga and vga != 'Todos':
@@ -483,7 +493,7 @@ def get_proveedor_fichas(
             where_clauses.append("(UPPER(f.descripcion_producto) LIKE '%LPDDR5%' OR UPPER(f.descripcion_producto) LIKE '%LPDDR4%')")
 
     if disco_tipo and disco_tipo != 'Todos':
-        dt_u = disco_tipo.upper()
+        dt_u = disco_tipo.upper().replace('_', ' ').strip()
         if 'NVME' in dt_u:
             where_clauses.append("UPPER(f.descripcion_producto) LIKE '%NVME%'")
         elif 'M.2' in dt_u:
@@ -1048,12 +1058,16 @@ def get_column_filters(column_name: str, db: Session = Depends(get_db)):
         "proveedor": OfertaProveedorHistory.nombre_proveedor,
         "catalogo": OfertaProveedorHistory.catalogo,
         "categoria": OfertaProveedorHistory.categoria,
+        "nro_parte": OfertaProveedorHistory.nro_parte,
     }
     if column_name not in valid_columns:
         raise HTTPException(status_code=400, detail="Columna no permitida para filtros")
     
     col = valid_columns[column_name]
-    rows = db.query(col).filter(col.isnot(None), col != '').distinct().order_by(col).all()
+    q = db.query(col).filter(col.isnot(None), col != '').distinct().order_by(col)
+    if column_name == "nro_parte":
+        q = q.limit(500)
+    rows = q.all()
     return {"values": [r[0] for r in rows if r[0]]}
 
 def extract_fields_from_product_text(desc: str) -> dict:
@@ -1276,6 +1290,9 @@ def export_proveedor_fichas_excel(
     unidad_optica: Optional[str] = Query(None),
     camara: Optional[str] = Query(None),
     tactil: Optional[str] = Query(None),
+    gpu_tipo: Optional[str] = Query(None),
+    fuente: Optional[str] = Query(None),
+    monitor_hz: Optional[str] = Query(None),
     con_orden: Optional[bool] = Query(None),
     mostrar_excluidas: bool = Query(False),
     db: Session = Depends(get_db)
@@ -1324,6 +1341,9 @@ def export_proveedor_fichas_excel(
         unidad_optica=unidad_optica,
         camara=camara,
         tactil=tactil,
+        gpu_tipo=gpu_tipo,
+        fuente=fuente,
+        monitor_hz=monitor_hz,
         con_orden=con_orden,
         mostrar_excluidas=mostrar_excluidas,
         page=1,
@@ -2335,7 +2355,17 @@ def extraer_specs_pdf_endpoint(
                         try:
                             db.execute(text("""
                                 UPDATE ofertas_proveedor_history
-                                SET raw_json = CAST(jsonb_set(COALESCE(CAST(raw_json AS jsonb), CAST('{}' AS jsonb)), ARRAY['specs_pdf'], CAST(:specs_json AS jsonb)) AS json)
+                                SET raw_json = CAST(
+                                    jsonb_set(
+                                        CASE
+                                            WHEN raw_json IS NULL OR jsonb_typeof(CAST(raw_json AS jsonb)) != 'object'
+                                            THEN CAST('{}' AS jsonb)
+                                            ELSE CAST(raw_json AS jsonb)
+                                        END,
+                                        ARRAY['specs_pdf'],
+                                        CAST(:specs_json AS jsonb)
+                                    ) AS json
+                                )
                                 WHERE UPPER(TRIM(nro_parte)) = UPPER(TRIM(:np))
                             """), {
                                 "np": np,
@@ -2388,7 +2418,17 @@ def extraer_specs_pdf_endpoint(
             try:
                 db.execute(text("""
                     UPDATE ofertas_proveedor_history
-                    SET raw_json = CAST(jsonb_set(COALESCE(CAST(raw_json AS jsonb), CAST('{}' AS jsonb)), ARRAY['specs_pdf'], CAST(:specs_json AS jsonb)) AS json)
+                    SET raw_json = CAST(
+                        jsonb_set(
+                            CASE
+                                WHEN raw_json IS NULL OR jsonb_typeof(CAST(raw_json AS jsonb)) != 'object'
+                                THEN CAST('{}' AS jsonb)
+                                ELSE CAST(raw_json AS jsonb)
+                            END,
+                            ARRAY['specs_pdf'],
+                            CAST(:specs_json AS jsonb)
+                        ) AS json
+                    )
                     WHERE UPPER(TRIM(nro_parte)) = UPPER(TRIM(:np))
                 """), {
                     "np": np,

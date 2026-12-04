@@ -275,7 +275,7 @@ export function parseProductSpecs(item) {
   }
 
   if (!gpuResumen) {
-    const gpuMatch = desc.match(/(?:TARJETA DE VIDEO|CONTROLADOR DE VIDEO|VIDEO|GRAFICOS|GRAFICA):\s*([^;]+?)(?=\s+[A-Z0-9\s]+:|$)/i);
+    const gpuMatch = desc.match(/(?:TARJETA DE VIDEO|CONTROLADOR DE VIDEO|VIDEO|GRAFIC[OA]S?):\s*([^;]+?)(?=\s+(?:PROCESADOR|RAM|MEMORIA|ALMACENAMIENTO|DISCO|PANTALLA|LAN|WLAN|WI-FI|BLUETOOTH|USB|VGA|HDMI|SIST\.?\s*OPER|UNIDAD\s+OPTICA|TECLADO|MOUSE|BATERIA|PESO|SUITE\s+OFIMATICA|FUENTE|CASE|GABINETE|G\.?\s*F|GARANTIA|RAEE|UNIDAD):|$)/i);
     const rawGpu = gpuMatch ? gpuMatch[1].trim() : '';
     if (rawGpu && !rawGpu.toUpperCase().startsWith('AUDIO')) {
       gpuResumen = rawGpu;
@@ -338,7 +338,7 @@ export function parseProductSpecs(item) {
   }
 
   if (!fuenteResumen) {
-    const fuenteMatch = desc.match(/(?:FUENTE(?:\s+DE\s+PODER)?|CASE|GABINETE|CHASIS):\s*([^;]+?)(?=\s+[A-Z0-9\s]+:|$)/i);
+    const fuenteMatch = desc.match(/(?:FUENTE(?:\s+DE\s+PODER)?|CASE|GABINETE|CHASIS):\s*([^;]+?)(?=\s+(?:PROCESADOR|RAM|MEMORIA|ALMACENAMIENTO|DISCO|PANTALLA|LAN|WLAN|WI-FI|BLUETOOTH|USB|VGA|HDMI|SIST\.?\s*OPER|UNIDAD\s+OPTICA|TECLADO|MOUSE|BATERIA|PESO|SUITE\s+OFIMATICA|VIDEO|TARJETA\s+DE\s+VIDEO|G\.?\s*F|GARANTIA|RAEE|UNIDAD):|$)/i);
     const rawFuente = fuenteMatch ? fuenteMatch[1].trim() : '';
     const wMatch = (rawFuente + ' ' + desc).match(/(?:FUENTE.*?|POTENCIA.*?|\b)(\d{2,4})\s*W(?:ATTS?)?(?:\s+REALES)?/i);
     if (wMatch && (parseInt(wMatch[1]) >= 150 && parseInt(wMatch[1]) <= 2000)) {

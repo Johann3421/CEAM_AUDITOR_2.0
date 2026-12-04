@@ -168,6 +168,11 @@ def normalizar_procesador(valor: str) -> str:
         num = m_ultra.group(2).upper()
         return f"Intel Core Ultra {fam} {num}"
 
+    # Intel Core 3 / 5 / 7 / 9 (sin "i" ni "Ultra", ej. Intel Core 5 120U)
+    m_core_num = re.search(r'(?:INTEL\s*)?CORE\s*([3579])[\s\-]+(\d{3}[A-Z]*)', v, re.I)
+    if m_core_num:
+        return f"Intel Core {m_core_num.group(1)} {m_core_num.group(2).upper()}"
+
     # AMD Ryzen 3 / 5 / 7 / 9 (incluyendo PRO)
     m_ryzen = re.search(r'(?:AMD\s*)?RYZEN\s*(?:PRO\s*)?([3579])(?:[\s\-]*PRO)?[\s\-]*(\d{4}[A-Z]*)', v, re.I)
     if m_ryzen:
@@ -230,8 +235,8 @@ def normalizar_almacenamiento(valor: str) -> str:
 
     # Detección combinada SSD + HDD
     if ("SSD" in vu or "M.2" in vu or "NVME" in vu) and ("HDD" in vu or "MECANICO" in vu):
-        m_ssd = re.search(r'(\d+)\s*(GB|TB).*?(?:SSD|M\.2|NVME)', vu)
-        m_hdd = re.search(r'(\d+)\s*(GB|TB).*?(?:HDD|MECANICO)', vu)
+        m_ssd = re.search(r'(\d+)\s*(GB|TB)(?:(?!\d+\s*(?:GB|TB)).)*?(?:SSD|M\.2|NVME)', vu)
+        m_hdd = re.search(r'(\d+)\s*(GB|TB)(?:(?!\d+\s*(?:GB|TB)).)*?(?:HDD|MECANICO)', vu)
         part_ssd = f"{m_ssd.group(1)} {m_ssd.group(2)} SSD" if m_ssd else "SSD"
         part_hdd = f"{m_hdd.group(1)} {m_hdd.group(2)} HDD" if m_hdd else "HDD"
         return f"{part_ssd} + {part_hdd}"
@@ -504,11 +509,22 @@ def obtener_filtros_dinamicos_fichas(
             if r["m_size"]: displays_set.add(r["m_size"])
 
         # Procesar descripciones textuales para capturar piezas de productos sin PDF procesado
+        _next_field = (
+            r"(?=\s+(?:"
+            r"PROCESADOR|RAM|MEMORIA|ALMACENAMIENTO|DISCO|PANTALLA|LAN|WLAN|WI-FI|"
+            r"BLUETOOTH|USB|VGA|HDMI|DISPLAYPORT|AUDIO|VIDEO|TARJETA\s+DE\s+VIDEO|"
+            r"CONTROLADOR\s+DE\s+VIDEO|GRAFIC[OA]S?|FUENTE|CASE|GABINETE|CHASIS|"
+            r"SIST\.?\s*OPER(?:ATIVO)?|SISTEMA\s+OPERATIVO|UNIDAD\s+OPTICA|CAMARA|"
+            r"TECLADO|MOUSE|BATERIA|PESO|SUITE\s+OFIMATICA|SOFTWARE|G\.?\s*F|"
+            r"GARANTIA|SIST\.?\s*MANEJO|RAEE|UNIDAD|MODELO|CHIPSET|PUERTOS|CONECTIVIDAD"
+            r")(?:\s+[A-ZÁÉÍÓÚÑ.\-/&]+){0,3}:|$)"
+        )
+
         for (desc,) in desc_rows:
             du = desc.upper()
             
             # GPU en descripción
-            m_gpu = re.search(r'(?:TARJETA DE VIDEO|CONTROLADOR DE VIDEO|VIDEO|GRAFICOS|GRAFICA):\s*([^;]+?)(?=\s+[A-Z0-9\s]+:|$)', desc, re.I)
+            m_gpu = re.search(rf'(?:TARJETA\s+DE\s+VIDEO|CONTROLADOR\s+DE\s+VIDEO|VIDEO|GRAFIC[OA]S?):\s*([^;]+?){_next_field}', desc, re.I)
             if m_gpu:
                 raw_g = m_gpu.group(1).strip()
                 norm_g = normalizar_tarjeta_video(raw_g)
@@ -521,7 +537,7 @@ def obtener_filtros_dinamicos_fichas(
                     _add_to_map("gpus", norm_g, raw_g)
 
             # Fuente en descripción
-            m_fp = re.search(r'(?:FUENTE(?:\s+DE\s+PODER)?|CASE|GABINETE|CHASIS):\s*([^;]+?)(?=\s+[A-Z0-9\s]+:|$)', desc, re.I)
+            m_fp = re.search(rf'(?:FUENTE(?:\s+DE\s+PODER)?|CASE|GABINETE|CHASIS):\s*([^;]+?){_next_field}', desc, re.I)
             if m_fp:
                 raw_fp = m_fp.group(1).strip()
                 norm_fp = normalizar_fuente(raw_fp)
@@ -534,28 +550,28 @@ def obtener_filtros_dinamicos_fichas(
                     _add_to_map("fuentes", norm_fp, raw_fp)
 
             # CPU en descripción
-            m_proc = re.search(r'PROCESADOR:\s*([^;]+?)(?=\s+[A-Z0-9\s]+:|$)', desc, re.I)
+            m_proc = re.search(rf'PROCESADOR:\s*([^;]+?){_next_field}', desc, re.I)
             if m_proc:
                 raw_c = m_proc.group(1).strip()
                 norm_c = normalizar_procesador(raw_c)
                 _add_to_map("cpus", norm_c, raw_c)
 
             # RAM en descripción
-            m_ram = re.search(r'(?:RAM|MEMORIA):\s*([^;]+?)(?=\s+[A-Z0-9\s]+:|$)', desc, re.I)
+            m_ram = re.search(rf'(?:RAM|MEMORIA):\s*([^;]+?){_next_field}', desc, re.I)
             if m_ram:
                 raw_r = m_ram.group(1).strip()
                 norm_r = normalizar_ram(raw_r)
                 _add_to_map("rams", norm_r, raw_r)
 
             # Almacenamiento en descripción
-            m_alm = re.search(r'(?:ALMACENAMIENTO|DISCO):\s*([^;]+?)(?=\s+[A-Z0-9\s]+:|$)', desc, re.I)
+            m_alm = re.search(rf'(?:ALMACENAMIENTO|DISCO):\s*([^;]+?){_next_field}', desc, re.I)
             if m_alm:
                 raw_st = m_alm.group(1).strip()
                 norm_st = normalizar_almacenamiento(raw_st)
                 _add_to_map("storages", norm_st, raw_st)
 
             # SO en descripción
-            m_so = re.search(r'(?:SIST\.?\s*OPER(?:ATIVO)?|SISTEMA\s+OPERATIVO):\s*([^;]+?)(?=\s+[A-Z0-9\s]+:|$)', desc, re.I)
+            m_so = re.search(rf'(?:SIST\.?\s*OPER(?:ATIVO)?|SISTEMA\s+OPERATIVO):\s*([^;]+?){_next_field}', desc, re.I)
             if m_so:
                 raw_so = m_so.group(1).strip()
                 norm_so = normalizar_so(raw_so)
@@ -630,10 +646,11 @@ def obtener_filtros_dinamicos_fichas(
         resolutions_sorted = sorted(resolutions_set)
         monitor_hz_sorted = sorted(monitor_hz_set, key=lambda x: int(re.search(r'\d+', x).group(0)) if re.search(r'\d+', x) else 0)
 
-        # Si gpus o fuentes están vacíos por falta de extracción previa en la categoría, proveer defaults limpios
-        if not gpus_sorted and "escritorio" in (categoria or "").lower():
+        # Si gpus o fuentes están vacíos por falta de extracción previa en escritorio/workstation, proveer defaults limpios
+        cat_chk = (categoria or "").lower()
+        if not gpus_sorted and ("escritorio" in cat_chk or cat_chk in ("workstation", "estacion de trabajo", "workstations_torre", "workstation_torre")):
             gpus_sorted = ["Intel UHD Graphics", "NVIDIA 4 GB", "NVIDIA GeForce RTX 3050 6 GB", "NVIDIA GeForce RTX 4060 8 GB"]
-        if not fuentes_sorted and "escritorio" in (categoria or "").lower():
+        if not fuentes_sorted and ("escritorio" in cat_chk or cat_chk in ("workstation", "estacion de trabajo", "workstations_torre", "workstation_torre")):
             fuentes_sorted = ["300W", "300W • 80+ Bronze", "450W • 80+ Bronze", "500W", "600W • 80+ Gold"]
 
         result = {
@@ -667,8 +684,11 @@ def obtener_filtros_dinamicos_fichas(
             "gpus": [],
             "fuentes": [],
             "cpus": [],
+            "cpu_gens": [],
             "rams": [],
+            "ram_techs": [],
             "storages": [],
+            "disco_tipos": [],
             "oss": [],
             "displays": [],
             "panels": [],
