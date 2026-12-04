@@ -19,6 +19,8 @@ Se ejecutó un barrido completo sobre las 9 rutas frontend (`/`, `/orders`, `/fi
   2. **Timeout (>30.5s) en `GET /fichas/export` sin filtros (22,421 fichas):**
      - **Causa raíz (`fichas.py`):** `Workbook()` estándar instanciando y estilizando ~560,000 celdas una por una en memoria.
   3. **Payload pesado (363 KB / 22,421 valores) en `GET /fichas/filters/nro_parte`** usado por `/precios-fichas`.
+  4. **`500 AttributeError` en `GET /fichas/proveedores` (alias de `proveedores.py`):**
+     - **Causa raíz:** `get_fichas_proveedores_alias` (`fichas.py` L1666) llamaba directamente a `get_proveedor_fichas(...)` pasando solo 6 argumentos, por lo que los parámetros con `= Query(...)` recibían objetos `FieldInfo`/`Query` en vez de `None`.
 
 ---
 
@@ -31,6 +33,9 @@ Se ejecutó un barrido completo sobre las 9 rutas frontend (`/`, `/orders`, `/fi
 ### B. `backend/app/api/endpoints/fichas.py`
 - **`export_fichas_excel` (`/fichas/export`):** Cuando `len(rows) > 2000`, utiliza `Workbook(write_only=True)` con `WriteOnlyCell` estilizado en cabecera y filas en streaming, reduciendo la generación de 22.5k registros de >30s a ~2–3s sin timeouts.
 - **`get_fichas_filter_values` (`/fichas/filters/{col_name}`):** Añadido `LIMIT 500` para `nro_parte` / `codigo`.
+
+### C. `backend/app/api/endpoints/proveedores.py`
+- Migrada la firma de `get_proveedor_fichas` a `Annotated[..., Query(...)] = None/False/1/50`, garantizando valores por defecto reales en llamadas Python directas (`/fichas/proveedores` y `/proveedores/export-excel`).
 
 ---
 
